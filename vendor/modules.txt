@@ -1,0 +1,4 @@
+# github.com/knoup-cn/dockyard v0.3.0
+## explicit; go 1.24.0
+github.com/knoup-cn/dockyard/pkg/plugin
+github.com/knoup-cn/dockyard/pkg/uibridge

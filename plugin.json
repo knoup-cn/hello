@@ -1,0 +1,54 @@
+{
+  "id": "hello",
+  "name": "Hello Example",
+  "version": "0.1.0",
+  "description": "输入名字并生成问候，体验应用交互",
+  "runtime": {
+    "type": "process",
+    "command": "dockyard-plugin-hello"
+  },
+  "capabilities": [
+    {
+      "name": "hello",
+      "description": "示例问候与回显",
+      "methods": [
+        "hello.greet",
+        "hello.echo"
+      ]
+    }
+  ],
+  "permissions": [],
+  "ui": {
+    "views": [
+      {
+        "id": "main",
+        "title": "Hello",
+        "description": "输入名字并调用 hello.greet",
+        "entry": "index.html",
+        "icon": "hand"
+      }
+    ],
+    "contributions": [
+      {
+        "type": "sidebar",
+        "id": "hello-main",
+        "title": "Hello",
+        "description": "Hello 示例应用",
+        "view": "main",
+        "icon": "hand",
+        "order": 10
+      },
+      {
+        "type": "command-palette",
+        "id": "hello-greet",
+        "title": "Hello: 发送问候",
+        "description": "以默认名字调用 hello.greet",
+        "method": "hello.greet",
+        "params": {
+          "name": "Dockyard"
+        },
+        "icon": "message-circle"
+      }
+    ]
+  }
+}

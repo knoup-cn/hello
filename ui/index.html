@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hello 示例应用</title>
+  <style>
+    :root { color-scheme: light dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+    }
+    main { max-width: 640px; margin: 0 auto; }
+    h1 { font-size: 20px; margin: 0 0 8px; }
+    h2 { font-size: 15px; margin: 0 0 8px; }
+    p { color: #94a3b8; line-height: 1.5; }
+    section {
+      margin-top: 20px;
+      padding: 16px;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      background: #111c33;
+    }
+    label { display: block; margin-bottom: 6px; font-size: 13px; color: #cbd5e1; }
+    .row { display: flex; gap: 8px; }
+    input, textarea {
+      flex: 1;
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: inherit;
+      font: inherit;
+      font-size: 14px;
+    }
+    textarea { min-height: 64px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    button {
+      padding: 8px 14px;
+      border-radius: 6px;
+      border: 1px solid #38bdf8;
+      background: #0284c7;
+      color: #fff;
+      font-size: 14px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    #status { font-size: 13px; color: #7dd3fc; min-height: 18px; margin-top: 14px; }
+    #status.error { color: #fca5a5; }
+    pre {
+      margin: 10px 0 0;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 12px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 13px;
+    }
+    code { background: #1e293b; padding: 1px 4px; border-radius: 4px; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Hello 示例应用</h1>
+    <p>通过宿主桥接调用 <code>hello.greet</code> 与 <code>hello.echo</code>，演示插件 RPC 和 UI 资源代理。</p>
+    <p id="status" role="status">正在连接宿主…</p>
+
+    <section>
+      <h2>发送问候</h2>
+      <label for="name">名字</label>
+      <form id="greet-form" class="row">
+        <input id="name" name="name" value="Dockyard" autocomplete="off" placeholder="请输入名字">
+        <button id="greet-button" type="submit">调用 hello.greet</button>
+      </form>
+      <pre id="greet-result" hidden></pre>
+    </section>
+
+    <section>
+      <h2>回显参数</h2>
+      <label for="echo-input">JSON 参数</label>
+      <form id="echo-form">
+        <textarea id="echo-input" spellcheck="false">{"message":"你好，Dockyard"}</textarea>
+        <div class="row" style="margin-top:8px">
+          <button id="echo-button" type="submit">调用 hello.echo</button>
+        </div>
+      </form>
+      <pre id="echo-result" hidden></pre>
+    </section>
+  </main>
+
+  <script src="dockyard-bridge.js"></script>
+  <script>
+    (function () {
+      var status = document.getElementById("status");
+      var greetForm = document.getElementById("greet-form");
+      var greetInput = document.getElementById("name");
+      var greetButton = document.getElementById("greet-button");
+      var greetResult = document.getElementById("greet-result");
+      var echoForm = document.getElementById("echo-form");
+      var echoInput = document.getElementById("echo-input");
+      var echoButton = document.getElementById("echo-button");
+      var echoResult = document.getElementById("echo-result");
+
+      function setStatus(text, isError) {
+        status.textContent = text;
+        status.className = isError ? "error" : "";
+      }
+
+      function showResult(node, value) {
+        node.hidden = false;
+        node.textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
+      }
+
+      if (!window.dockyard) {
+        setStatus("桥接脚本未加载：请通过 Dockyard 宿主打开此页面。", true);
+        greetButton.disabled = true;
+        echoButton.disabled = true;
+        return;
+      }
+
+      window.dockyard.ready.then(function (info) {
+        setStatus("已连接宿主（" + (info.protocol || "dockyard-ui/1") + "）");
+      }).catch(function (err) {
+        setStatus("连接宿主失败: " + (err && err.message ? err.message : String(err)), true);
+      });
+
+      greetForm.addEventListener("submit", function (event) {
+        event.preventDefault();
+        var name = greetInput.value.trim();
+        greetButton.disabled = true;
+        setStatus("调用 hello.greet…");
+        window.dockyard.call("hello.greet", { name: name }).then(function (res) {
+          showResult(greetResult, res);
+          setStatus("hello.greet 调用成功");
+        }).catch(function (err) {
+          setStatus("hello.greet 调用失败: " + (err && err.message ? err.message : String(err)), true);
+        }).finally(function () {
+          greetButton.disabled = false;
+        });
+      });
+
+      echoForm.addEventListener("submit", function (event) {
+        event.preventDefault();
+        var params;
+        try {
+          params = JSON.parse(echoInput.value);
+        } catch (err) {
+          setStatus("JSON 参数格式错误: " + err.message, true);
+          return;
+        }
+        echoButton.disabled = true;
+        setStatus("调用 hello.echo…");
+        window.dockyard.call("hello.echo", params).then(function (res) {
+          showResult(echoResult, res);
+          setStatus("hello.echo 调用成功");
+        }).catch(function (err) {
+          setStatus("hello.echo 调用失败: " + (err && err.message ? err.message : String(err)), true);
+        }).finally(function () {
+          echoButton.disabled = false;
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
